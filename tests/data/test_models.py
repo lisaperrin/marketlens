@@ -89,26 +89,31 @@ def test_statement_fields_tuple_matches_the_dataclass() -> None:
     assert "capex" in STATEMENT_FIELDS and "employees" not in STATEMENT_FIELDS
 
 
-def test_market_cap_requires_matching_currencies() -> None:
+def test_market_cap_converts_with_the_year_end_fx_rate() -> None:
     from datetime import date
 
     from marketlens.data.models import Statements
 
+    base = {"symbol": "X", "fiscal_year_end": date(2025, 12, 31), "currency": "EUR"}
     same = Statements(
-        symbol="X",
-        fiscal_year_end=date(2025, 12, 31),
-        currency="EUR",
+        **base,
         price_currency="EUR",
+        fx_rate_at_year_end=1.0,
         shares_outstanding=10.0,
         price_at_year_end=2.0,
     )
     assert same.market_cap_at_year_end == pytest.approx(20.0)
-    mixed = Statements(
-        symbol="X",
-        fiscal_year_end=date(2025, 12, 31),
-        currency="EUR",
+    converted = Statements(
+        **base,
         price_currency="USD",
+        fx_rate_at_year_end=0.9,
         shares_outstanding=10.0,
         price_at_year_end=2.0,
     )
-    assert mixed.market_cap_at_year_end is None
+    assert converted.market_cap_at_year_end == pytest.approx(18.0)
+    unknown_rate = Statements(
+        **base, price_currency="USD", shares_outstanding=10.0, price_at_year_end=2.0
+    )
+    assert unknown_rate.market_cap_at_year_end is None
+    unknown_currency = Statements(**base, shares_outstanding=10.0, price_at_year_end=2.0)
+    assert unknown_currency.market_cap_at_year_end == pytest.approx(20.0)

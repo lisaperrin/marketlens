@@ -100,8 +100,9 @@ class Statements:
     price_currency: str | None = None
     """Trading currency of ``price_at_year_end``; equals ``currency`` for a primary listing."""
     fx_rate_at_year_end: float | None = None
-    """Units of ``currency`` per unit of ``price_currency`` at the fiscal year end (1.0 when
-    they are the same); ``None`` when no rate could be found."""
+    """Units of ``currency`` per unit of ``price_currency`` at the fiscal year end; ``None``
+    when no rate could be found. A missing rate counts as 1.0 only when the currencies are
+    the same (or the price currency is unknown)."""
 
     @property
     def market_cap_at_year_end(self) -> float | None:
@@ -113,9 +114,13 @@ class Statements:
         """
         if self.shares_outstanding is None or self.price_at_year_end is None:
             return None
-        if self.fx_rate_at_year_end is None:
-            return None
-        return self.shares_outstanding * self.price_at_year_end * self.fx_rate_at_year_end
+        rate = self.fx_rate_at_year_end
+        if rate is None:
+            same_currency = self.price_currency is None or self.price_currency == self.currency
+            if not same_currency:
+                return None
+            rate = 1.0
+        return self.shares_outstanding * self.price_at_year_end * rate
 
 
 STATEMENT_FIELDS: tuple[str, ...] = tuple(f.name for f in dataclasses.fields(Statements))
