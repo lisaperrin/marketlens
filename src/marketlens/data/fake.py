@@ -45,8 +45,23 @@ def make_fundamentals(symbol: str) -> Fundamentals:
     )
 
 
-def make_statements(symbol: str, years: int = 4, last_fiscal_year: int = 2025) -> list[Statements]:
-    """Build ``years`` plausible annual records ending in ``last_fiscal_year``, oldest first."""
+def make_statements(
+    symbol: str,
+    years: int = 4,
+    last_fiscal_year: int = 2025,
+    currency: str = "USD",
+    price_currency: str | None = None,
+    fx_rate: float | None = 1.0,
+) -> list[Statements]:
+    """Build ``years`` plausible annual records ending in ``last_fiscal_year``, oldest first.
+
+    ``currency`` is the reporting currency of the lines. ``price_currency`` defaults to the
+    same; pass a different one with ``fx_rate`` (or ``fx_rate=None``) to build an ADR-style
+    record whose price is quoted in another currency.
+    """
+    price_currency = price_currency or currency
+    if price_currency == currency:
+        fx_rate = 1.0
     records = []
     for offset in range(years - 1, -1, -1):
         year = last_fiscal_year - offset
@@ -55,7 +70,7 @@ def make_statements(symbol: str, years: int = 4, last_fiscal_year: int = 2025) -
             Statements(
                 symbol=symbol.upper(),
                 fiscal_year_end=date(year, 12, 31),
-                currency="USD",
+                currency=currency,
                 net_ppe=5_000.0 * growth,
                 capex=1_200.0 * growth,
                 rd_expense=3_000.0 * growth,
@@ -64,8 +79,8 @@ def make_statements(symbol: str, years: int = 4, last_fiscal_year: int = 2025) -
                 cash=6_000.0 * growth,
                 shares_outstanding=1_000.0,
                 price_at_year_end=100.0 * growth,
-                price_currency="USD",
-                fx_rate_at_year_end=1.0,
+                price_currency=price_currency,
+                fx_rate_at_year_end=fx_rate,
             )
         )
     return records

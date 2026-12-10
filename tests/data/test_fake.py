@@ -55,3 +55,18 @@ def test_fake_provider_serves_statements() -> None:
     assert provider.get_statements("NVDA", years=2)[-1].fiscal_year_end.year == 2025
     with pytest.raises(SymbolNotFoundError):
         provider.get_statements("ZZZZ")
+
+
+def test_make_statements_can_build_adr_style_records() -> None:
+    from marketlens.data.fake import make_statements
+
+    adr = make_statements("SAP", years=2, currency="EUR", price_currency="USD", fx_rate=0.9)
+    latest = adr[-1]
+    assert latest.currency == "EUR" and latest.price_currency == "USD"
+    assert latest.fx_rate_at_year_end == 0.9
+    assert latest.market_cap_at_year_end == pytest.approx(
+        latest.shares_outstanding * latest.price_at_year_end * 0.9
+    )
+    no_rate = make_statements("SAP", years=1, currency="EUR", price_currency="USD", fx_rate=None)
+    assert no_rate[0].market_cap_at_year_end is None
+    assert make_statements("NVDA", years=1)[0].fx_rate_at_year_end == 1.0
