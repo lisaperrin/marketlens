@@ -87,3 +87,28 @@ def test_statement_fields_tuple_matches_the_dataclass() -> None:
     assert tuple(f.name for f in dataclasses.fields(Statements)) == STATEMENT_FIELDS
     assert STATEMENT_FIELDS[:3] == ("symbol", "fiscal_year_end", "currency")
     assert "capex" in STATEMENT_FIELDS and "employees" not in STATEMENT_FIELDS
+
+
+def test_market_cap_requires_matching_currencies() -> None:
+    from datetime import date
+
+    from marketlens.data.models import Statements
+
+    same = Statements(
+        symbol="X",
+        fiscal_year_end=date(2025, 12, 31),
+        currency="EUR",
+        price_currency="EUR",
+        shares_outstanding=10.0,
+        price_at_year_end=2.0,
+    )
+    assert same.market_cap_at_year_end == pytest.approx(20.0)
+    mixed = Statements(
+        symbol="X",
+        fiscal_year_end=date(2025, 12, 31),
+        currency="EUR",
+        price_currency="USD",
+        shares_outstanding=10.0,
+        price_at_year_end=2.0,
+    )
+    assert mixed.market_cap_at_year_end is None

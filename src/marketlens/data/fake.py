@@ -64,6 +64,7 @@ def make_statements(symbol: str, years: int = 4, last_fiscal_year: int = 2025) -
                 cash=6_000.0 * growth,
                 shares_outstanding=1_000.0,
                 price_at_year_end=100.0 * growth,
+                price_currency="USD",
             )
         )
     return records

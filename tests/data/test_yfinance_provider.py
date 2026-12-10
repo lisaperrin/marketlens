@@ -233,3 +233,32 @@ def test_get_statements_without_any_balance_sheet_raises(monkeypatch: pytest.Mon
 def test_fundamentals_include_employees(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(yfinance_provider, "yf", SimpleNamespace(Ticker=StatementsTicker))
     assert YFinanceProvider().get_fundamentals("NVDA").employees == 36_000
+
+
+class AdrTicker(StatementsTicker):
+    """An ADR: trades in USD, reports in EUR, like SAP on the NYSE."""
+
+    def __init__(self, symbol: str) -> None:
+        super().__init__(symbol)
+        self.fast_info = {**self.fast_info, "currency": "USD"}
+        self.info = {**self.info, "financialCurrency": "EUR"}
+
+
+def test_statements_use_the_reporting_currency_not_the_trading_currency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(yfinance_provider, "yf", SimpleNamespace(Ticker=AdrTicker))
+    latest = YFinanceProvider().get_statements("SAP")[-1]
+    assert latest.currency == "EUR"
+    assert latest.price_currency == "USD"
+    assert latest.price_at_year_end is not None
+    assert latest.market_cap_at_year_end is None, "never multiply a USD price into EUR lines"
+
+
+def test_statements_currency_falls_back_to_trading_currency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(yfinance_provider, "yf", SimpleNamespace(Ticker=StatementsTicker))
+    latest = YFinanceProvider().get_statements("NVDA")[-1]
+    assert latest.currency == "USD" and latest.price_currency == "USD"
+    assert latest.market_cap_at_year_end is not None

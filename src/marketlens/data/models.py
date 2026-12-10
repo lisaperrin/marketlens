@@ -69,11 +69,17 @@ class Statements:
     Amounts are in the reporting ``currency`` as Yahoo publishes them (usually units, not
     thousands). ``None`` means Yahoo has no such line for that year; nothing is estimated.
     ``capex`` is a positive outflow. ``total_debt`` is gross debt, not net of cash.
+
+    ``price_at_year_end`` is quoted in ``price_currency``, the listing's trading currency,
+    which differs from ``currency`` for ADRs and cross-listings (SAP on the NYSE trades in
+    USD and reports in EUR). The two are never mixed: ``market_cap_at_year_end`` is ``None``
+    when they differ.
     """
 
     symbol: str
     fiscal_year_end: date
     currency: str
+    """Reporting currency of the statement lines (yfinance ``financialCurrency``)."""
     net_ppe: float | None = None
     """Balance sheet: Net PPE (property, plant and equipment after depreciation)."""
     capex: float | None = None
@@ -90,11 +96,17 @@ class Statements:
     """Balance sheet: Ordinary Shares Number at fiscal year end."""
     price_at_year_end: float | None = None
     """Last close on or before ``fiscal_year_end`` from the adjusted price history."""
+    price_currency: str | None = None
+    """Trading currency of ``price_at_year_end``; equals ``currency`` for a primary listing."""
 
     @property
     def market_cap_at_year_end(self) -> float | None:
-        """``shares_outstanding * price_at_year_end`` when both are known."""
+        """``shares_outstanding * price_at_year_end``, only when both are known and the price
+        is quoted in the reporting currency; ``None`` otherwise (never a mixed-currency number).
+        """
         if self.shares_outstanding is None or self.price_at_year_end is None:
+            return None
+        if self.price_currency is not None and self.price_currency != self.currency:
             return None
         return self.shares_outstanding * self.price_at_year_end
 

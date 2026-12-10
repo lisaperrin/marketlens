@@ -171,7 +171,10 @@ class YFinanceProvider:
         if not year_ends:
             raise DataUnavailableError(f"{symbol}: Yahoo Finance has no annual statements")
         year_ends = year_ends[-years:] if years > 0 else []
-        currency = str(_get(ticker.fast_info, "currency") or "USD")
+        # Statements are in the reporting currency; the price history is in the listing's
+        # trading currency. They differ for ADRs and cross-listings.
+        price_currency = str(_get(ticker.fast_info, "currency") or "USD")
+        currency = str(_get(self._safe_info(ticker), "financialCurrency") or price_currency)
         closes = self._closes_for(symbol, year_ends)
         records = []
         for year_end in year_ends:
@@ -189,6 +192,7 @@ class YFinanceProvider:
                     cash=_line(balance, "Cash And Cash Equivalents", year_end),
                     shares_outstanding=_line(balance, "Ordinary Shares Number", year_end),
                     price_at_year_end=closes.get(year_end),
+                    price_currency=price_currency,
                 )
             )
         return records

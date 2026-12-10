@@ -81,9 +81,11 @@ def get_statements(symbol: str, years: int = 4) -> dict[str, Any]:
     """Annual statement lines for structural analysis, oldest fiscal year first.
 
     Per year: net_ppe, capex (positive outflow), rd_expense, sga_expense, total_debt (gross),
-    cash, shares_outstanding, price_at_year_end and market_cap_at_year_end, in the reporting
-    currency as Yahoo publishes them. Missing lines are null, never estimated. The latest
-    headcount is under ``fundamentals.employees``; Yahoo keeps no history for it.
+    cash and shares_outstanding in the reporting ``currency`` as Yahoo publishes them;
+    price_at_year_end in ``price_currency`` (the trading currency, which differs for ADRs
+    such as SAP on the NYSE); market_cap_at_year_end only when the two currencies match,
+    otherwise null. Missing lines are null, never estimated. The latest headcount is under
+    ``fundamentals.employees``; Yahoo keeps no history for it.
     """
     if years < 1:
         raise ToolError("years must be at least 1")
