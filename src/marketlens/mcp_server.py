@@ -83,8 +83,10 @@ def get_statements(symbol: str, years: int = 4) -> dict[str, Any]:
     Per year: net_ppe, capex (positive outflow), rd_expense, sga_expense, total_debt (gross),
     cash and shares_outstanding in the reporting ``currency`` as Yahoo publishes them;
     price_at_year_end in ``price_currency`` (the trading currency, which differs for ADRs
-    such as SAP on the NYSE); market_cap_at_year_end only when the two currencies match,
-    otherwise null. Missing lines are null, never estimated. The latest headcount is under
+    such as SAP on the NYSE); fx_rate_at_year_end converts the price into the reporting
+    currency at the fiscal year end (1.0 for a primary listing), and market_cap_at_year_end
+    is in the reporting currency using that rate, or null when no rate was found. Missing
+    lines are null, never estimated. The latest headcount is under
     ``fundamentals.employees``; Yahoo keeps no history for it.
     """
     if years < 1:

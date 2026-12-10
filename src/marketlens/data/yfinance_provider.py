@@ -176,6 +176,7 @@ class YFinanceProvider:
         price_currency = str(_get(ticker.fast_info, "currency") or "USD")
         currency = str(_get(self._safe_info(ticker), "financialCurrency") or price_currency)
         closes = self._closes_for(symbol, year_ends)
+        rates = self._fx_rates_for(price_currency, currency, year_ends)
         records = []
         for year_end in year_ends:
             capex = _line(cashflow, "Capital Expenditure", year_end)
@@ -193,9 +194,22 @@ class YFinanceProvider:
                     shares_outstanding=_line(balance, "Ordinary Shares Number", year_end),
                     price_at_year_end=closes.get(year_end),
                     price_currency=price_currency,
+                    fx_rate_at_year_end=rates.get(year_end),
                 )
             )
         return records
+
+    def _fx_rates_for(
+        self, price_currency: str, currency: str, year_ends: list[date]
+    ) -> dict[date, float]:
+        """Rate converting ``price_currency`` into ``currency`` at each fiscal year end.
+
+        Uses Yahoo's ``<FROM><TO>=X`` pair (``USDEUR=X`` is EUR per USD) and the last close on
+        or before the date. Same currency gives 1.0 everywhere; a missing pair gives no rates.
+        """
+        if price_currency == currency:
+            return dict.fromkeys(year_ends, 1.0)
+        return self._closes_for(f"{price_currency}{currency}=X", year_ends)
 
     def _closes_for(self, symbol: str, year_ends: list[date]) -> dict[date, float]:
         """Last adjusted close on or before each fiscal year end; empty if history fails."""

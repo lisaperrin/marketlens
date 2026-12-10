@@ -72,8 +72,9 @@ class Statements:
 
     ``price_at_year_end`` is quoted in ``price_currency``, the listing's trading currency,
     which differs from ``currency`` for ADRs and cross-listings (SAP on the NYSE trades in
-    USD and reports in EUR). The two are never mixed: ``market_cap_at_year_end`` is ``None``
-    when they differ.
+    USD and reports in EUR). ``fx_rate_at_year_end`` is the rate on or before the fiscal year
+    end that converts the price into the reporting currency, so ``market_cap_at_year_end``
+    is a point-in-time value in the reporting currency, never a mixed-currency number.
     """
 
     symbol: str
@@ -98,17 +99,23 @@ class Statements:
     """Last close on or before ``fiscal_year_end`` from the adjusted price history."""
     price_currency: str | None = None
     """Trading currency of ``price_at_year_end``; equals ``currency`` for a primary listing."""
+    fx_rate_at_year_end: float | None = None
+    """Units of ``currency`` per unit of ``price_currency`` at the fiscal year end (1.0 when
+    they are the same); ``None`` when no rate could be found."""
 
     @property
     def market_cap_at_year_end(self) -> float | None:
-        """``shares_outstanding * price_at_year_end``, only when both are known and the price
-        is quoted in the reporting currency; ``None`` otherwise (never a mixed-currency number).
+        """Year-end market value in the reporting currency, or ``None``.
+
+        ``shares_outstanding * price_at_year_end * fx_rate_at_year_end``. The FX rate is 1.0
+        when the price is already in the reporting currency and ``None`` when no rate for the
+        fiscal year end could be found, in which case the result is ``None`` too.
         """
         if self.shares_outstanding is None or self.price_at_year_end is None:
             return None
-        if self.price_currency is not None and self.price_currency != self.currency:
+        if self.fx_rate_at_year_end is None:
             return None
-        return self.shares_outstanding * self.price_at_year_end
+        return self.shares_outstanding * self.price_at_year_end * self.fx_rate_at_year_end
 
 
 STATEMENT_FIELDS: tuple[str, ...] = tuple(f.name for f in dataclasses.fields(Statements))

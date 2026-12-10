@@ -236,23 +236,46 @@ def test_fundamentals_include_employees(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 class AdrTicker(StatementsTicker):
-    """An ADR: trades in USD, reports in EUR, like SAP on the NYSE."""
+    """An ADR: trades in USD, reports in EUR, like SAP on the NYSE.
+
+    The same stub class also answers for the FX pair ``USDEUR=X`` with a flat 0.9 rate.
+    """
 
     def __init__(self, symbol: str) -> None:
         super().__init__(symbol)
+        if symbol == "USDEUR=X":
+            self._history = make_history(symbol, [0.9] * 800, start="2022-06-01")
+            return
         self.fast_info = {**self.fast_info, "currency": "USD"}
         self.info = {**self.info, "financialCurrency": "EUR"}
 
 
-def test_statements_use_the_reporting_currency_not_the_trading_currency(
+class AdrWithoutFxTicker(AdrTicker):
+    def __init__(self, symbol: str) -> None:
+        super().__init__(symbol)
+        if symbol.endswith("=X"):
+            self._history = pd.DataFrame()
+
+
+def test_statements_use_the_reporting_currency_and_convert_the_price_at_year_end(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(yfinance_provider, "yf", SimpleNamespace(Ticker=AdrTicker))
     latest = YFinanceProvider().get_statements("SAP")[-1]
     assert latest.currency == "EUR"
     assert latest.price_currency == "USD"
-    assert latest.price_at_year_end is not None
-    assert latest.market_cap_at_year_end is None, "never multiply a USD price into EUR lines"
+    assert latest.fx_rate_at_year_end == pytest.approx(0.9)
+    assert latest.price_at_year_end is not None and latest.shares_outstanding is not None
+    expected = latest.shares_outstanding * latest.price_at_year_end * 0.9
+    assert latest.market_cap_at_year_end == pytest.approx(expected)
+
+
+def test_adr_without_an_fx_rate_has_no_market_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(yfinance_provider, "yf", SimpleNamespace(Ticker=AdrWithoutFxTicker))
+    latest = YFinanceProvider().get_statements("SAP")[-1]
+    assert latest.currency == "EUR" and latest.price_currency == "USD"
+    assert latest.fx_rate_at_year_end is None
+    assert latest.market_cap_at_year_end is None
 
 
 def test_statements_currency_falls_back_to_trading_currency(
@@ -261,4 +284,5 @@ def test_statements_currency_falls_back_to_trading_currency(
     monkeypatch.setattr(yfinance_provider, "yf", SimpleNamespace(Ticker=StatementsTicker))
     latest = YFinanceProvider().get_statements("NVDA")[-1]
     assert latest.currency == "USD" and latest.price_currency == "USD"
+    assert latest.fx_rate_at_year_end == 1.0
     assert latest.market_cap_at_year_end is not None

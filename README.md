@@ -159,9 +159,10 @@ Conventions, since they bite otherwise:
 balance sheet / income / cash flow lines: net PPE, capex (as a positive number), R&D,
 SG&A, total debt, cash, shares outstanding, close at year end. Oldest first, as reported.
 Statement lines are in the reporting currency (`currency`), the year-end close in the
-listing's trading currency (`price_currency`); for an ADR like `SAP` those are EUR and USD,
-and `market_cap_at_year_end` is `None` rather than a mixed-currency number. Use the home
-listing (`SAP.DE`) when you need both in one currency.
+listing's trading currency (`price_currency`). For an ADR like `SAP` those are EUR and USD;
+`fx_rate_at_year_end` is the Yahoo FX close on or before the fiscal year end, and
+`market_cap_at_year_end` is converted with it, so it is in the reporting currency as of
+that date. No rate found means `None`, not a mixed-currency number.
 Written for [firmvalue](https://github.com/lisaperrin/firm-value-decomposition), which uses
 this package as its data source. `STATEMENT_FIELDS` has the field names. If you type
 against `Statements` with a `Protocol`, use read-only properties; frozen dataclass fields
@@ -188,7 +189,8 @@ Design notes and the plans I worked from: `docs/design.md`, `docs/plan.md`,
 ## Changelog
 
 - 0.4.0: `Statements.currency` is the reporting currency (was the trading currency, wrong for
-  ADRs); new `price_currency`; `market_cap_at_year_end` is `None` when they differ.
+  ADRs); new `price_currency` and `fx_rate_at_year_end`; `market_cap_at_year_end` is converted
+  into the reporting currency at the fiscal year end.
 - 0.3.1: cache rows written by an older version of a model are refetched instead of decoded
   with missing fields (0.3.0 could report `employees=None` from a 0.2.0 cache for a day).
 - 0.3.0: `get_statements`, `Fundamentals.employees`, `py.typed`.
